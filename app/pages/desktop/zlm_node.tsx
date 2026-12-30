@@ -9,7 +9,7 @@ import { Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BaseNode } from "~/components/base-node";
 import { LabeledHandle } from "~/components/labeled-handle";
-import SettingsModal from "~/components/settings/settings_modal";
+import { useSettings } from "~/components/settings/settings_context";
 
 export type SumNode = Node<{
   value: number;
@@ -41,7 +41,7 @@ export function ZLMNode({ id, data }: NodeProps<SumNode>) {
     updateNodeData(id, { value: x + y });
   }, [x, y, id, updateNodeData]);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { openSettings } = useSettings();
 
   return (
     <BaseNode className="w-52">
@@ -64,7 +64,7 @@ export function ZLMNode({ id, data }: NodeProps<SumNode>) {
           <button
             type="button"
             onClick={() => {
-              setSettingsOpen(true);
+              openSettings("stream");
             }}
             className="bg-black/50 backdrop-blur-sm text-white p-0.5 rounded-full hover:bg-black/70 transition-colors cursor-pointer"
           >
@@ -72,11 +72,7 @@ export function ZLMNode({ id, data }: NodeProps<SumNode>) {
           </button>
         </div>
       </div>
-      <img
-        src={"./assets/imgs/zlm.avif"}
-        alt="直播预览"
-        className=" object-contain "
-      />
+      <a className="nodrag nopan block py-4 text-center text-sm font-semibold hover:text-blue-600 hover:underline" href="https://github.com/gowvp/go-zlmediakit" target="_blank" rel="noreferrer">Go-ZLMediaKit</a>
 
       <footer className="bg-gray-100 -mx-5 -mb-5">
         <LabeledHandle
@@ -107,12 +103,6 @@ export function ZLMNode({ id, data }: NodeProps<SumNode>) {
 
         {/* <LabeledHandle title="out" type="source" position={Position.Right} /> */}
       </footer>
-
-      <SettingsModal
-        open={settingsOpen}
-        initialKey="stream"
-        onClose={() => setSettingsOpen(false)}
-      />
     </BaseNode>
   );
 }

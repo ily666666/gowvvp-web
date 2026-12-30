@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router";
-import { ChevronsUpDown, Github, LogOut, Sparkles } from "lucide-react";
+import { ChevronsUpDown, Github, LogOut, Sparkles, TerminalSquare } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
+import { logout } from "~/service/api/user/user";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import {
   DropdownMenu,
@@ -29,6 +31,7 @@ export function NavUser({
 }) {
   const { isMobile } = useSidebar();
   const navigate = useNavigate();
+  const { t } = useTranslation("common");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   return (
@@ -87,6 +90,14 @@ export function NavUser({
                 <Sparkles />
                 Gitee
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("/developer")}>
+                <TerminalSquare />
+                {t("developer")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("/developer/simulator")}>
+                <TerminalSquare />
+                {t("simulator")}
+              </DropdownMenuItem>
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator />
@@ -106,7 +117,7 @@ export function NavUser({
               onClick={async () => {
                 setIsLoggingOut(true);
                 setTimeout(() => {
-                  localStorage.removeItem("token");
+                  logout();
                   navigate("/");
                   setIsLoggingOut(false);
                 }, 400);

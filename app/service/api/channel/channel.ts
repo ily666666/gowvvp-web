@@ -14,8 +14,10 @@ import type {
   RefreshSnapshotResponse,
 } from "./state";
 
-export async function Play(id: string) {
-  return await POST<PlayResponse>(`/channels/${id}/play`);
+// 播放通道。只有显式选定主码流或子码流时才发送码流编号。
+export async function Play(id: string, streamNumber?: 0 | 1) {
+  const query = streamNumber === undefined ? "" : `?streamnumber=${streamNumber}`;
+  return await POST<PlayResponse>(`/channels/${id}/play${query}`);
 }
 
 // StopPlay 停止播放（幂等，始终返回成功）
@@ -139,14 +141,14 @@ export interface MediaInfoResponse {
   app: string;
   stream: string;
   schema: string;
-  reader_count: number;
-  total_reader_count: number;
-  alive_second: number;
-  origin_type_str: string;
+  readerCount: number;
+  totalReaderCount: number;
+  aliveSecond: number;
+  originTypeStr: string;
   tracks: MediaTrack[];
 }
 
 export const getMediaInfoKey = "getMediaInfo";
-export async function GetMediaInfo(channelId: string) {
-  return await GET<MediaInfoResponse>(`/channels/${channelId}/media_info`);
+export async function GetMediaInfo(channelId: string, signal?: AbortSignal) {
+  return await GET<MediaInfoResponse>(`/channels/${channelId}/media_info`, undefined, signal);
 }

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Radio } from "antd";
+import { Popconfirm, Radio } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { RefreshCcw, Server, SquarePlay } from "lucide-react";
+import { Loader2, Power, RefreshCcw, Server, SquarePlay } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import { TableQuery, type TableQueryRef } from "~/components/xui/table-query";
 import { toastSuccess } from "~/components/xui/toast";
 import ToolTips from "~/components/xui/tips";
 import { cn } from "~/lib/utils";
+import { getAlarmChannelTypeKey, isAlarmChannel } from "~/lib/gb-channel-type";
 import ChannelDetailView from "~/pages/channels/detail";
 import {
   FindChannels,
@@ -24,7 +25,7 @@ import {
   SetRecordMode,
 } from "~/service/api/channel/channel";
 import type { ChannelItem } from "~/service/api/channel/state";
-import { GetDevice, getDeviceKey, RefreshCatalog } from "~/service/api/device/device";
+import { GetDevice, getDeviceKey, RefreshCatalog, RestartDevice } from "~/service/api/device/device";
 import { ErrorHandle } from "~/service/config/error";
 
 /**
@@ -33,13 +34,13 @@ import { ErrorHandle } from "~/service/config/error";
  */
 function RecordModeRadio({ record }: { record: ChannelItem }) {
   const { t } = useTranslation("common");
-  const currentMode = record.ext?.record_mode || "always";
+  const currentMode = record.ext?.record_mode || "none";
   const [mode, setMode] = useState<RecordMode>(currentMode);
 
   const { mutate, isPending } = useMutation({
     mutationFn: (newMode: SettableRecordMode) => SetRecordMode(record.id, newMode),
     onSuccess: (data) => {
-      setMode(data.data?.record_mode || "always");
+      setMode(data.data?.record_mode || "none");
       toast.success(t("record_mode_set_success"));
     },
     onError: ErrorHandle,
@@ -72,6 +73,7 @@ function RecordModeRadio({ record }: { record: ChannelItem }) {
   );
 }
 
+// 展示设备的通道列表和针对该设备的操作。
 export default function ChannelsView() {
   // =============== 状态定义 ===============
   const { t } = useTranslation("common");
@@ -98,6 +100,19 @@ export default function ChannelsView() {
       title: "名称",
       dataIndex: "name",
       key: "name",
+      render: (name: string, record) => (
+        <span className="inline-flex items-center gap-1">
+          {name}
+          {isAlarmChannel(record.channel_id) && (
+            <Badge
+              variant="secondary"
+              className="bg-orange-500/90 text-white hover:bg-orange-500/90"
+            >
+              {t(getAlarmChannelTypeKey(record.channel_id))}
+            </Badge>
+          )}
+        </span>
+      ),
     },
     {
       title: "编号",
@@ -229,6 +244,12 @@ export default function ChannelsView() {
       onError: ErrorHandle,
     });
 
+  const { mutate: restartMutate, isPending: restartIsPending } = useMutation({
+    mutationFn: RestartDevice,
+    onSuccess: () => toastSuccess("重启指令已发送"),
+    onError: ErrorHandle,
+  });
+
   return (
     <div className="bg-transparent p-4 sm:p-6">
       <div className="mb-6 flex items-center gap-2">
@@ -247,6 +268,27 @@ export default function ChannelsView() {
             />
             同步通道信息
           </GlassButton>
+        )}
+        {isGB28181 && device && did && (
+          <Popconfirm
+            title="确认重启设备？"
+            okText="确认"
+            cancelText="取消"
+            disabled={!device.is_online || restartIsPending}
+            onConfirm={() => restartMutate(did)}
+          >
+            <GlassButton
+              className="!text-red-600 hover:!text-red-700"
+              disabled={!device.is_online || restartIsPending}
+            >
+              {restartIsPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Power className="h-3.5 w-3.5" />
+              )}
+              重启
+            </GlassButton>
+          </Popconfirm>
         )}
 
         <GlassSearch

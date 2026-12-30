@@ -1,7 +1,10 @@
-import { Form, Input, Radio } from "antd";
+import { Form, Input } from "antd";
 import { ChevronDown } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import ReceiveAddressInput, {
+  receiveAddressRules,
+} from "~/components/settings/receive_address_input";
 import { isDemoMode } from "~/components/settings/general_settings";
 import { EditSheet, type PFormProps } from "~/components/xui/edit-sheet";
 import { toastWarn } from "~/components/xui/toast";
@@ -97,6 +100,7 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const mutation = useMemo(() => createMediaMutation(), []);
 
+  // 地址校验失败时展开隐藏字段，便于用户修正。
   const handleFinishFailed = (errorInfo: any) => {
     const hasError = errorInfo?.errorFields?.some((item: any) =>
       item.name?.some((name: string) => name === "ip" || name === "hook_ip"),
@@ -122,30 +126,6 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
         <Input />
       </Form.Item>
 
-      <div className="flex items-center justify-between py-3 mb-2">
-        <div>
-          <div className="text-sm font-medium text-gray-900">{t("media_type")}</div>
-          <div className="text-xs text-gray-500 mt-0.5">
-            {t("media_type_desc")}
-          </div>
-        </div>
-        <Form.Item
-          name="type"
-          initialValue="zlm"
-          rules={[{ required: true, message: t("input_required") }]}
-          className="!mb-0"
-        >
-          <Radio.Group
-            size="small"
-            optionType="button"
-            buttonStyle="solid"
-          >
-            <Radio.Button value="zlm" className="min-w-[72px] text-center">ZLM</Radio.Button>
-            <Radio.Button value="lalmax" className="min-w-[72px] text-center">Lalmax</Radio.Button>
-          </Radio.Group>
-        </Form.Item>
-      </div>
-
       <Form.Item
         label={t("api_secret")}
         name="secret"
@@ -155,18 +135,17 @@ export function EditForm({ onAddSuccess, onEditSuccess, ref }: PFormProps) {
         ]}
         tooltip={t("api_secret_desc")}
       >
-        <Input placeholder={t("input_api_secret")} />
+        <Input.Password autoComplete="new-password" placeholder={t("input_api_secret")} />
       </Form.Item>
 
       <Form.Item
         label={t("gb_receive_address")}
         name="sdp_ip"
-        rules={[
-          { required: true, message: t("input_required") },
-          { min: 2, max: 20, message: t("address_length") },
-        ]}
+        rules={receiveAddressRules(t("input_required"))}
       >
-        <Input placeholder={t("input_gb_address", "请输入 IP 或 域名")} />
+        <ReceiveAddressInput
+          placeholder={t("input_gb_address", "选择或输入 IP / 域名")}
+        />
       </Form.Item>
 
       <AdvancedOptions

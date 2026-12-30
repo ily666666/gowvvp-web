@@ -1,136 +1,138 @@
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
-import { Button, Form, Input, Popconfirm } from "antd";
+import { Popconfirm } from "antd";
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { toastSuccess } from "~/components/xui/toast";
-import { PUT } from "~/service/config/http";
+import { AppleInput } from "~/components/xui/apple_input";
+import { toastSuccess, toastWarn } from "~/components/xui/toast";
+import {
+  getUserInfo,
+  logout,
+  updateCredentials,
+} from "~/service/api/user/user";
 import { ErrorHandle } from "~/service/config/error";
-import { getPublicKey, getUserInfo } from "~/service/api/user/user";
-
-interface UpdateCredentialsResponse {
-  msg: string;
-}
-
-/** 使用动态导入加载 node-forge 进行 RSA-OAEP 加密 */
-async function encryptWithRSA(
-  publicKeyPem: string,
-  data: string,
-): Promise<string> {
-  const forge = (await import("node-forge")).default;
-  const publicKey = forge.pki.publicKeyFromPem(publicKeyPem);
-  const encrypted = publicKey.encrypt(data, "RSA-OAEP", {
-    md: forge.md.sha256.create(),
-    mgf1: { md: forge.md.sha256.create() },
-  });
-  return forge.util.encode64(encrypted);
-}
-
-/** 修改账户凭据，旧密码+新账号+新密码一起加密传输 */
-async function updateCredentials(data: {
-  username: string;
-  old_password: string;
-  password: string;
-}): Promise<UpdateCredentialsResponse> {
-  const { key: base64PemKey } = await getPublicKey();
-  const pemKey = atob(base64PemKey);
-  const encrypted = await encryptWithRSA(pemKey, JSON.stringify(data));
-  const res = await PUT<UpdateCredentialsResponse>("/users", { data: encrypted });
-  return res.data;
-}
 
 /**
  * 账户设置面板
- * 为什么提交后清 token 并跳登录：凭据变更后旧 JWT 语义上已失效，
- * 强制重新登录避免后续请求带过期身份。
+ * 采用与其它弹窗统一的原生表单与 AppleInput 组件结构，
+ * 消除 Antd Form.Item 的额外占位，保持视觉层级与边框表现 100% 相同。
  */
 export default function AccountSettings({ onClose }: { onClose: () => void }) {
-  const [form] = Form.useForm();
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
+  const [username, setUsername] = useState(() => getUserInfo()?.username || "");
+  const [oldPassword, setOldPassword] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: updateCredentials,
     onError: ErrorHandle,
     onSuccess: () => {
-      toastSuccess("凭据更新成功");
-      localStorage.removeItem("GOWVP_TOKEN");
-      localStorage.removeItem("user");
+      toastSuccess(t("settings_credential_ok"));
+      logout();
       onClose();
       navigate("/");
     },
   });
 
-  const handleSubmit = async () => {
-    try {
-      const values = await form.validateFields();
-      const { confirmPassword: _, ...payload } = values;
-      await mutateAsync(payload);
-    } catch {
-      // 表单验证未通过
+  const handleConfirmSubmit = async () => {
+    if (!username.trim()) {
+      toastWarn(t("settings_account_required"));
+      return;
     }
+    if (!oldPassword) {
+      toastWarn(t("settings_current_required"));
+      return;
+    }
+    if (!password) {
+      toastWarn(t("settings_new_required"));
+      return;
+    }
+    if (password !== confirmPassword) {
+      toastWarn(t("settings_password_mismatch"));
+      return;
+    }
+
+    await mutateAsync({
+      username: username.trim(),
+      old_password: oldPassword,
+      password,
+    });
   };
 
   return (
-    <div className="max-w-xs">
-      <h3 className="text-[15px] font-semibold mb-3 text-[#1d1d1f]">账户设置</h3>
-      <Form form={form} layout="vertical" className="[&_.ant-form-item]:mb-3" initialValues={{ username: getUserInfo()?.username || "" }}>
-        <Form.Item
-          label="账号"
-          name="username"
-          rules={[{ required: true, message: "请输入账号" }]}
-        >
-          <Input placeholder="请输入新账号" />
-        </Form.Item>
+    <div className="max-w-[340px]">
+      <form
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+        className="space-y-3.5"
+      >
+        <AppleInput
+          label={t("settings_username")}
+          required
+          autoComplete="off"
+          value={username}
+          onChange={(val) => setUsername(val)}
+          placeholder={t("settings_username_new")}
+        />
 
-        <Form.Item
-          label="旧密码"
-          name="old_password"
-          rules={[{ required: true, message: "请输入旧密码" }]}
-        >
-          <Input.Password placeholder="请输入当前密码" />
-        </Form.Item>
+        <AppleInput
+          label={t("settings_password_current")}
+          type="password"
+          required
+          fontMono={false}
+          autoComplete="new-password"
+          value={oldPassword}
+          onChange={(val) => setOldPassword(val)}
+          placeholder={t("settings_current_placeholder")}
+          allowTogglePassword
+        />
 
-        <Form.Item
-          label="新密码"
-          name="password"
-          rules={[{ required: true, message: "请输入新密码" }]}
-        >
-          <Input.Password placeholder="请输入新密码" />
-        </Form.Item>
+        <AppleInput
+          label={t("settings_password_new")}
+          type="password"
+          required
+          fontMono={false}
+          autoComplete="new-password"
+          value={password}
+          onChange={(val) => setPassword(val)}
+          placeholder={t("settings_new_required")}
+          allowTogglePassword
+        />
 
-        <Form.Item
-          label="确认密码"
-          name="confirmPassword"
-          dependencies={["password"]}
-          rules={[
-            { required: true, message: "请确认密码" },
-            ({ getFieldValue }) => ({
-              validator(_, value) {
-                if (!value || getFieldValue("password") === value) {
-                  return Promise.resolve();
-                }
-                return Promise.reject(new Error("两次输入的密码不一致"));
-              },
-            }),
-          ]}
-        >
-          <Input.Password placeholder="请再次输入密码" />
-        </Form.Item>
+        <AppleInput
+          label={t("settings_password_confirm")}
+          type="password"
+          required
+          fontMono={false}
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(val) => setConfirmPassword(val)}
+          placeholder={t("settings_password_repeat")}
+          allowTogglePassword
+        />
 
-        <Popconfirm
-          title="确认修改"
-          description="修改账户信息后将自动退出登录，需要使用新凭据重新登录。"
-          okText="确认"
-          cancelText="取消"
-          onConfirm={handleSubmit}
-        >
-          <Button
-            type="primary"
-            loading={isPending}
-            className="mt-1"
+        <div className="pt-2">
+          <Popconfirm
+            title={t("settings_confirm_update")}
+            description={t("settings_confirm_relogin")}
+            okText={t("confirm")}
+            cancelText={t("cancel")}
+            onConfirm={handleConfirmSubmit}
           >
-            保存
-          </Button>
-        </Popconfirm>
-      </Form>
+            <button
+              type="button"
+              disabled={isPending}
+              className="apple-btn-capsule px-5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-2xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+            >
+              {isPending ? t("settings_saving") : t("save")}
+            </button>
+          </Popconfirm>
+        </div>
+      </form>
     </div>
   );
 }

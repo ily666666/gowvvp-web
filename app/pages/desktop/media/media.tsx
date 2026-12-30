@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
-import { useState } from "react";
-import SettingsModal from "~/components/settings/settings_modal";
+import { useSettings } from "~/components/settings/settings_context";
 import {
   FindMediaServers,
   findMediaServersKey,
@@ -19,7 +18,7 @@ export function MediaServerCard() {
   });
 
   const item = data?.data.items[0];
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { openSettings } = useSettings();
   return (
     <div>
       <div className="h-auto w-full max-w-[150px] max-h-[150px] relative">
@@ -70,29 +69,19 @@ export function MediaServerCard() {
             <button
               type="button"
               onClick={() => {
-                setSettingsOpen(true);
+                openSettings("stream");
               }}
               className="bg-black/50 backdrop-blur-sm text-white p-0.5 rounded-full hover:bg-black/70 transition-colors cursor-pointer"
             >
               <Settings className="w-3 h-3" />
             </button>
           </div>
-          <img
-            src={"./assets/imgs/zlm.avif"}
-            alt="直播预览"
-            className=" object-contain "
-          />
+          <a className="nodrag nopan block py-4 text-center text-sm font-semibold hover:text-blue-600 hover:underline" href="https://github.com/gowvp/go-zlmediakit" target="_blank" rel="noreferrer">Go-ZLMediaKit</a>
           <div className="px-2 py-5">
             {/* <span className="text-xs text-slate-500">IP: {item?.ip}</span> */}
           </div>
         </div>
       </div>
-
-      <SettingsModal
-        open={settingsOpen}
-        initialKey="stream"
-        onClose={() => setSettingsOpen(false)}
-      />
     </div>
   );
 }

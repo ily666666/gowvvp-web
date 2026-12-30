@@ -1,5 +1,6 @@
+import { AlarmRefreshButton } from "./alarm-refresh-button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { DatePicker, Modal, Spin } from "antd";
+import { Alert, DatePicker, Modal, Spin } from "antd";
 import { Masonry } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
@@ -8,6 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { GlassButton } from "~/components/ui/glass-button";
+import { GlassSegment } from "~/components/ui/glass-segment";
+import GbAlarmsView from "./gb-alarms";
 import {
   Select,
   SelectContent,
@@ -17,6 +20,7 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { FindChannels, findChannelsKey } from "~/service/api/channel/channel";
+import { GetConfigInfo, getConfigInfoKey } from "~/service/api/config/config";
 import {
   FindEvents,
   GetEventImageUrl,
@@ -27,7 +31,80 @@ import type { Event } from "~/service/api/event/state";
 const { RangePicker } = DatePicker;
 const PAGE_SIZE = 20;
 
+/**
+ * 告警页容器：AI 事件（原 alerts 内容）+ GB28181 报警（GB/T 28181-2022 9.4）两个 Tab。
+ * 高度容器上移到包装层，子页面以 h-full 填充，避免两个 calc(100vh) 叠加出双滚动条。
+ */
 export default function AlertsView() {
+  const { t } = useTranslation("common");
+  const [tab, setTab] = useState<"ai" | "gb">("ai");
+  return (
+    <div className="h-[calc(100vh-80px)] flex flex-col">
+      <div className="px-4 sm:px-6 pt-4 sm:pt-6">
+        <GlassSegment
+          options={[
+            { label: t("ai_events_tab"), value: "ai" },
+            { label: t("gb_alarms_tab"), value: "gb" },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v === "gb" ? "gb" : "ai")}
+        />
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col">
+        {tab === "ai" ? <AiAlertsEntry /> : <GbAlarmsView />}
+      </div>
+    </div>
+  );
+}
+
+function AiAlertsEntry() {
+  const { t } = useTranslation("common");
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: [getConfigInfoKey],
+    queryFn: GetConfigInfo,
+  });
+
+  if (isPending) {
+    return <div className="p-6"><Spin /></div>;
+  }
+  if (isError) {
+    return (
+      <div className="p-6">
+        <Alert
+          type="error"
+          showIcon
+          title={t("ai_alerts_status_error")}
+          action={<GlassButton onClick={() => void refetch()}>{t("ai_alerts_retry")}</GlassButton>}
+        />
+      </div>
+    );
+  }
+  if (data?.data?.ai_analysis_supported === false) {
+    return (
+      <div className="px-4 pt-4 sm:px-6">
+        <Alert
+          type="warning"
+          showIcon
+          title={t("ai_alerts_docker_required")}
+          description={
+            <a
+              href="https://github.com/gowvp/owl/blob/main/docker-compose.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {t("ai_alerts_docker_compose")}
+            </a>
+          }
+        />
+      </div>
+    );
+  }
+
+  return <AiAlertsView />;
+}
+
+function AiAlertsView() {
   const { t } = useTranslation("common");
   const [searchParams] = useSearchParams();
 
@@ -86,10 +163,10 @@ export default function AlertsView() {
       params.label = selectedLabel;
     }
     if (timeRange[0]) {
-      params.start_ms = timeRange[0].startOf("day").valueOf();
+      params.start_at = timeRange[0].startOf("day").valueOf();
     }
     if (timeRange[1]) {
-      params.end_ms = timeRange[1].endOf("day").valueOf();
+      params.end_at = timeRange[1].endOf("day").valueOf();
     }
     return params;
   }, [selectedChannel, selectedLabel, timeRange]);
@@ -101,6 +178,7 @@ export default function AlertsView() {
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isRefetching,
     refetch,
   } = useInfiniteQuery({
     queryKey: [findEventsKey, queryParams],
@@ -272,7 +350,7 @@ export default function AlertsView() {
   };
 
   return (
-    <div className="h-[calc(100vh-80px)] flex flex-col p-4 sm:p-6">
+    <div className="h-full flex flex-col p-4 sm:p-6">
       {/* 筛选栏 */}
       <div className="mb-6 flex flex-wrap items-center gap-3 bg-transparent">
         {/* 通道筛选 */}
@@ -342,16 +420,7 @@ export default function AlertsView() {
           ]}
         />
 
-        {/* 刷新按钮 */}
-        <GlassButton
-          onClick={() => refetch()}
-          title={t("refresh")}
-          className="w-8 h-8 !px-0 shrink-0"
-        >
-          <RefreshCw
-            className={cn("w-3.5 h-3.5", isLoading && "animate-spin")}
-          />
-        </GlassButton>
+        <AlarmRefreshButton fetching={isRefetching} onRefresh={refetch} />
       </div>
 
       {/* 瀑布流内容区 */}

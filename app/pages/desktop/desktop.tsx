@@ -28,7 +28,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import SettingsModal from "~/components/settings/settings_modal";
+import { TerminalSquare } from "lucide-react";
+import { useSettings } from "~/components/settings/settings_context";
 import AppTour from "~/components/tour/app-tour";
 import FloorPlanEditor from "./floor_plan";
 import {
@@ -42,6 +43,7 @@ import {
   findMediaServersKey,
 } from "~/service/api/media/media";
 import { checkVersion, checkVersionKey } from "~/service/api/version/version";
+import { logout } from "~/service/api/user/user";
 import { ErrorHandle } from "~/service/config/error";
 
 // ── 节点组件 ──────────────────────────
@@ -88,13 +90,8 @@ const SimpleNode = ({ data }: { data: any }) => {
  * 现场改端口/IP 是高频操作，点击直接唤起全局设置中的收流配置面板。
  */
 const ZLMNode = ({ data }: { data: any }) => {
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { openSettings } = useSettings();
   const { t } = useTranslation("desktop");
-  const mediaType = data.item?.type || "zlm";
-  const mediaImage =
-    mediaType === "zlm"
-      ? "./assets/imgs/zlm.avif"
-      : "./assets/imgs/lalmax.avif";
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4 w-52 relative">
@@ -128,21 +125,20 @@ const ZLMNode = ({ data }: { data: any }) => {
               type="button"
               data-tour-id="zlm-settings"
               onClick={() => {
-                setSettingsOpen(true);
+                openSettings("stream");
               }}
-              className="bg-black/50 backdrop-blur-sm text-white p-0.5 rounded-full hover:bg-black/70 transition-colors"
+              className="bg-black/50 backdrop-blur-sm text-white p-0.5 rounded-full hover:bg-black/70 transition-colors cursor-pointer select-none active:scale-95"
             >
               <Settings className="w-5 h-5" />
             </button>
           </Tooltip>
         </div>
 
-        <div className="flex justify-center mb-4">
-          <img
-            src={mediaImage}
-            alt={mediaType === "zlm" ? "ZLM" : "Lalmax"}
-            className="w-16 h-16 object-contain"
-          />
+        <div className="flex justify-center px-5 pt-3 mb-4">
+          <a className="nodrag nopan whitespace-nowrap text-sm font-semibold text-slate-800 hover:text-blue-600 hover:underline"
+            href="https://github.com/gowvp/go-zlmediakit" target="_blank" rel="noreferrer">
+            Go-ZLMediaKit
+          </a>
         </div>
 
         <div className="space-y-3">
@@ -207,12 +203,6 @@ const ZLMNode = ({ data }: { data: any }) => {
           </div>
         </div>
       </div>
-
-      <SettingsModal
-        open={settingsOpen}
-        initialKey="stream"
-        onClose={() => setSettingsOpen(false)}
-      />
     </div>
   );
 };
@@ -223,17 +213,17 @@ const ZLMNode = ({ data }: { data: any }) => {
  */
 const GoWVPNode = ({ data }: { data: { version?: string } }) => {
   const { t } = useTranslation("desktop");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { openSettings } = useSettings();
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl shadow-md p-4 w-52 relative">
       <div className="relative">
         {/* 右上角设置按钮，与 ZLM 节点位置一致 */}
         <div className="absolute top-1 right-1">
-          <Tooltip title="设置">
+          <Tooltip title={t("common:settings")}>
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
+              onClick={() => openSettings()}
               className="bg-black/50 backdrop-blur-sm text-white p-0.5 rounded-full hover:bg-black/70 transition-colors"
             >
               <Settings className="w-5 h-5" />
@@ -243,11 +233,9 @@ const GoWVPNode = ({ data }: { data: { version?: string } }) => {
 
       <div className="flex flex-col items-center">
         <div className="flex justify-center relative">
-          <img
-            src={"./assets/imgs/logo.avif"}
-            alt="GoWVP"
-            className="w-24 object-contain"
-          />
+          <a className="nodrag nopan" href="https://github.com/gowvp/owl" target="_blank" rel="noreferrer">
+            <img src="./assets/imgs/logo.avif" alt="Owl GitHub" className="w-24 object-contain" />
+          </a>
           {data.version && (
             <span className="absolute -bottom-1 -right-2 text-[10px] text-gray-400 font-mono">
               {data.version}
@@ -322,8 +310,6 @@ const GoWVPNode = ({ data }: { data: { version?: string } }) => {
         </div>
       </div>
       </div>
-
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };
@@ -646,7 +632,7 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
   const navigate = useNavigate();
   const { t } = useTranslation("common");
   const [open, setOpenInternal] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { openSettings } = useSettings();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const setOpen = useCallback((v: boolean) => {
@@ -687,9 +673,11 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
       const next = i18n.language === "zh" ? "en" : "zh";
       i18n.changeLanguage(next);
     }},
-    { icon: Settings, label: "设置", action: () => { setSettingsOpen(true); }, tourId: "" },
-    { icon: Github, label: "Github", action: () => window.open("https://github.com/gowvp/gb28181"), tourId: "" },
+    { icon: Settings, label: t("settings"), action: () => { openSettings(); }, tourId: "" },
+    { icon: Github, label: "Github", action: () => window.open("https://github.com/gowvp/owl"), tourId: "" },
     { icon: Sparkles, label: "Gitee", action: () => window.open("https://gitee.com/gowvp/gb28181"), tourId: "" },
+    { icon: TerminalSquare, label: t("developer"), action: () => navigate("/developer"), tourId: "" },
+    { icon: TerminalSquare, label: t("simulator"), action: () => navigate("/developer/simulator"), tourId: "" },
   ];
 
   /**
@@ -726,7 +714,7 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
           <button
             type="button"
             onClick={() => {
-              localStorage.removeItem("token");
+              logout();
               navigate("/");
             }}
             className="flex items-center gap-2.5 w-full mx-1.5 px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -756,8 +744,6 @@ function DesktopFab({ i18n, forceOpen, onOpenChange }: {
           </AvatarFallback>
         </Avatar>
       </button>
-
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

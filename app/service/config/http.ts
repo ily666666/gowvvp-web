@@ -3,7 +3,7 @@ import { toastErrorMore } from "~/components/xui/toast";
 import { codeMessage } from "./error";
 
 // 忽略错误处理的url
-const neglectUrl = ["/configs/info/web", "/stats"];
+const neglectUrl = ["/configs/info/web"];
 
 // 动态读取 BASEURL
 // export function getDynamicBaseURL() {
@@ -39,7 +39,7 @@ service.interceptors.response.use(
     }
 
     const resp = error.response;
-    const errTips = resp?.data.msg;
+    const errTips = resp?.data?.msg || resp?.data?.reason;
 
     let errorText = "";
 
@@ -97,7 +97,7 @@ async function request<T>(
   url: string,
   method: string,
   data?: object,
-  _signal?: GenericAbortSignal,
+  signal?: GenericAbortSignal,
   timeOut?: number,
   responseType?: "json" | "blob" | "arraybuffer",
   headers?: { [key: string]: string },
@@ -107,7 +107,7 @@ async function request<T>(
     method,
     data: method === "GET" ? {} : data,
     params: method === "GET" ? data : {},
-    // signal: signal,
+    signal,
     timeout: timeOut,
     responseType: responseType || "json",
     headers: headers,
@@ -192,4 +192,6 @@ export function GetToken() {
 
 export function CleanLoginStoreage() {
   localStorage.removeItem(TokenStr);
+  // 被动登出（401/403）一并清除短期自动登录凭据，避免过期凭据反复触发自动登录
+  localStorage.removeItem("GOWVP_AUTO_TOKEN");
 }

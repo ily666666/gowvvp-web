@@ -9,6 +9,7 @@ import { GlassButton } from "~/components/ui/glass-button";
 import { GlassSearch } from "~/components/ui/glass-search";
 import { GlassSegment } from "~/components/ui/glass-segment";
 import { cn } from "~/lib/utils";
+import { getAlarmChannelTypeKey, isAlarmChannel } from "~/lib/gb-channel-type";
 import { COVER_BLUR_STORAGE_KEY } from "~/components/settings/general_settings";
 import { RefreshSnapshot, StopPlay } from "~/service/api/channel/channel";
 import {
@@ -45,10 +46,11 @@ export default function ChannelsView() {
 
   const navigate = useNavigate();
 
-  // Tab 选项：预览、录像、管理
+  // Tab 选项：预览、录像、设备录像、管理（与 recordings.tsx / device-recordings.tsx 的页签卡保持一致）
   const options: { label: string; value: string }[] = [
     { label: t("preview"), value: "/nchannels" },
     { label: t("recordings"), value: "/playback" },
+    { label: t("device_recordings"), value: "/device-recording" },
     { label: t("management"), value: "/devices" },
   ];
 
@@ -206,6 +208,11 @@ function ChannelCard({
         {/* Live 标签和状态指示器 */}
         {/* RTSP/RTMP 类型显示 BUSY/IDLE，其他类型显示在线/离线 */}
         <div className="absolute top-2 left-2 flex flex-row gap-2 z-10">
+          {isAlarmChannel(channel.channel_id) && (
+            <div className="bg-orange-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-2xl flex items-center">
+              <span className="text-xs">{t(getAlarmChannelTypeKey(channel.channel_id))}</span>
+            </div>
+          )}
           {channel.type === "RTSP" || channel.type === "RTMP" ? (
             // RTSP/RTMP 类型：BUSY 时可停流
             channel.is_online ? (

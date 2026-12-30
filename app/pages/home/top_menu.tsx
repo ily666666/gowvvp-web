@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import SettingsModal from "~/components/settings/settings_modal";
+import { TerminalSquare } from "lucide-react";
+import { useSettings } from "~/components/settings/settings_context";
+import { logout } from "~/service/api/user/user";
 import { LanguageSwitcher } from "~/components/language-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
@@ -157,7 +159,7 @@ function TopMenuUser({
   const navigate = useNavigate();
   const { t } = useTranslation("common");
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const { openSettings } = useSettings();
 
   return (
     <>
@@ -195,9 +197,9 @@ function TopMenuUser({
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+            <DropdownMenuItem onClick={() => openSettings()}>
               <Settings className="mr-2 h-4 w-4" />
-              设置
+              {t("settings")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuGroup>
@@ -215,13 +217,21 @@ function TopMenuUser({
               <Sparkles className="mr-2 h-4 w-4" />
               Gitee
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/developer")}>
+              <TerminalSquare className="mr-2 h-4 w-4" />
+              {t("developer")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/developer/simulator")}>
+              <TerminalSquare className="mr-2 h-4 w-4" />
+              {t("simulator")}
+            </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={async () => {
               setIsLoggingOut(true);
               setTimeout(() => {
-                localStorage.removeItem("token");
+                logout();
                 navigate("/");
                 setIsLoggingOut(false);
               }, 400);
@@ -236,8 +246,6 @@ function TopMenuUser({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   );
 }
